@@ -1,5 +1,10 @@
 # uhid-sim-relay
 
+*Make sim racing peripherals like an H-pattern shifter or a handbrake work on
+Linux under Steam Proton and Wine, by presenting them to games as a standard HID
+joystick through `/dev/uhid`. Tested with a SIMSONN HS Pro shifter and a FigoTech
+handbrake in DiRT Rally 2.0 and Richard Burns Rally (RallySimFans / RSF).*
+
 I run a few sim racing peripherals on Linux that Wine and Proton don't handle
 well. This is the workaround I settled on: a small relay that takes a real input
 device and re-presents it to games as a brand new kernel HID joystick, using
@@ -205,6 +210,27 @@ value (product high, vendor low), and the trailing `504944564944` is the ASCII f
 - The relay grabs the evdev node only, not the source's hidraw node. If a game
   reads the real device directly through hidraw, it may see both, so run the
   relay only for the devices and games that need it.
+
+## If you found this by searching
+
+I wrote this up because I could not find a clear answer when I was setting up my
+own rig, so here are the kinds of things I was searching for, in case they help
+the next Linux convert:
+
+SIMSONN HS Pro shifter on Linux, H-pattern shifter not detected in Proton, sim
+racing shifter shows up as buttons only with no axis, sequential shifter not
+recognized, FigoTech ANNX handbrake not working on Linux, handbrake axis not
+recognized in Proton, DiRT Rally 2.0 shifter or handbrake missing from the bind
+list on Linux, DR2 device_defines.xml on Linux, Richard Burns Rally RSF shifter
+and handbrake under Wine, Assetto Corsa and Assetto Corsa Competizione and
+Assetto Corsa EVO sim peripherals on Linux, Wine winebus dropping axis-less
+devices, uinput versus uhid virtual joystick, how to create a virtual HID
+joystick on Linux, mapping one input device to another for Wine, sim racing on
+Steam Proton on Pop!_OS, Ubuntu, Bazzite, SteamOS, or Arch.
+
+Short version: if a wheel, pedals, shifter, or handbrake works in Linux but a
+game under Proton or Wine refuses to see it, turning it into a real HID joystick
+with uhid is often the fix.
 
 ## License
 
