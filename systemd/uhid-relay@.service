@@ -6,7 +6,7 @@
 #   sudo systemctl stop   uhid-relay@figotech-handbrake
 #
 # This MUST be a system service (not --user): /dev/uhid is root-only.
-# Left disabled by design — start it on-demand for the game that needs it and
+# Left disabled by design. Start it on-demand for the game that needs it and
 # stop it after, because the relay grabs (hides) the real source device.
 #
 # Install:

@@ -1,41 +1,69 @@
 # uhid-sim-relay
 
-Present a Linux input device to Wine/Proton games as a **real kernel HID
-joystick**, using `/dev/uhid`.
+I run a few sim racing peripherals on Linux that Wine and Proton don't handle
+well. This is the workaround I settled on: a small relay that takes a real input
+device and re-presents it to games as a brand new kernel HID joystick, using
+`/dev/uhid`.
 
-Some sim-racing peripherals don't reach games cleanly through Wine/Proton:
+## The problem
 
-- **Button-only devices** (H-pattern shifters) have no axis, and some Wine
-  `winebus` backends drop axis-less devices entirely.
-- A **uinput** virtual joystick only reaches Wine through the **SDL** backend,
-  which Proton uses only for *recognized game controllers* — generic joysticks
-  get dropped.
-- Posing as an **Xbox pad** reaches Wine as **XInput**, but then it's a gamepad,
-  not a DirectInput axis/shifter device.
+Two of my devices wouldn't show up properly in Wine/Proton games.
 
-`uhid-sim-relay` reads a real device's evdev events and re-presents them as a
-brand-new HID device created via `/dev/uhid`, with a clean Joystick report
-descriptor and its own `/dev/hidrawN` + `/dev/input/{event,js}N` nodes. Proton's
-**HIDRAW backend** — the same path a Logitech G29 uses — reads it and builds a
-proper DirectInput joystick.
+My H-pattern shifter (a SIMSONN HS Pro) reports as buttons only, with no axis.
+Several of Wine's winebus backends drop any device that has no axis, so the
+shifter simply wasn't there. My handbrake (a FigoTech) is a single analog axis,
+and its firmware declares the USB interface as a boot keyboard, so it never got
+tagged as a joystick and games ignored it too.
 
-| Approach | What Wine sees | Backends that see it |
+I tried the two obvious workarounds and neither was good enough:
+
+- A uinput virtual joystick only reaches Wine through the SDL backend. Proton
+  only uses SDL for devices it already recognizes as game controllers, so a
+  generic virtual joystick gets dropped.
+- Posing as an Xbox 360 pad does reach Wine, but only as an XInput controller.
+  That is fine for a trigger axis, but it is a gamepad, not a DirectInput
+  joystick, so I can't use it as an H-pattern shifter.
+
+There was also a per-game catch I hit with DiRT Rally 2.0. DR2 only binds a
+DirectInput device if it both enumerates the device and has the device's product
+GUID listed in `input/devices/device_defines.xml`. So even after the device was
+present, DR2 ignored it until I registered the GUID. There is a section on that
+below.
+
+## The solution
+
+`uhid` lets you create a brand new HID device from userspace. The relay reads the
+real device's evdev events and feeds them into a fresh `/dev/uhid` device that
+has a clean joystick report descriptor. That virtual device gets its own
+`/dev/hidrawN` node plus its own `/dev/input/event*` and `js*` nodes, exactly
+like a real USB joystick would.
+
+The key part is that it is a real kernel HID device with axes, so Proton's HIDRAW
+backend reads it and builds a proper DirectInput joystick. That is the same path
+a Logitech G29 uses, and it works everywhere the G29 does. The button-only and
+odd-axis problems go away because the virtual device looks completely normal to
+the game.
+
+| Approach | What the game sees | Which backends pick it up |
 |---|---|---|
-| uinput virtual joystick | evdev/js only, no hidraw | SDL only (Proton drops generic joysticks) |
-| Xbox-pad pose | XInput "Controller" | Wine, but only as a gamepad |
-| **uhid (this tool)** | **real HID joystick** | **HIDRAW (Proton), SDL/evdev, DirectInput** |
+| uinput virtual joystick | evdev/js only, no hidraw | SDL only, and Proton drops generic joysticks |
+| Xbox pad pose | an XInput controller | Wine, but only as a gamepad |
+| uhid (this tool) | a real HID joystick | HIDRAW (Proton), SDL, and DirectInput |
 
-Because the virtual device carries axes, no backend drops it — which is the whole
-problem with raw button-only shifters.
+Behavior is driven by a JSON config, so the same script handles the shifter (10
+buttons), the handbrake (one axis plus a threshold button), or anything else you
+point it at. Nothing in the script is tied to my machine. It finds the source
+device by name or USB id, and the virtual device's identity is made up (I use the
+pid.codes prototype vendor id).
 
 ## Requirements
 
 - Linux with the `uhid` module (standard in mainline kernels)
 - `python3` and [`python-evdev`](https://python-evdev.readthedocs.io)
   (`pip install evdev`, or `apt install python3-evdev`)
-- **root** to open `/dev/uhid`
-- Your user in the `input` group (so games can read the resulting nodes via the
-  udev rule below)
+- root, because `/dev/uhid` is root only
+- your user in the `input` group, so games can read the resulting nodes through
+  the udev rule below
 
 ## Install
 
@@ -43,15 +71,15 @@ problem with raw button-only shifters.
 git clone https://github.com/<you>/uhid-sim-relay.git
 cd uhid-sim-relay
 
-# 1) udev rule: grant the virtual device's nodes to the `input` group.
-#    Edit udev/99-uhid-relay.rules first if you use different vendor:product IDs.
+# Grant the virtual device's nodes to the `input` group. Edit the IDs in
+# udev/99-uhid-relay.rules first if you use different vendor:product values.
 sudo cp udev/99-uhid-relay.rules /etc/udev/rules.d/
 sudo udevadm control --reload-rules
 ```
 
 ## Usage
 
-Run on-demand, as root, pointing at a config:
+Run it as root, pointing at a config:
 
 ```bash
 sudo python3 uhid_relay.py configs/simsonn-shifter.json
@@ -59,76 +87,107 @@ sudo python3 uhid_relay.py configs/simsonn-shifter.json
 sudo python3 uhid_relay.py configs/figotech-handbrake.json
 ```
 
-Then launch your game and bind gears/axes to the virtual device. Stop the relay
-(`Ctrl+C`) when you're done.
+Then start your game and bind gears or axes to the virtual device. Stop the relay
+with Ctrl+C when you are done.
 
-> **On-demand only.** While running, the relay **grabs** the source device's
-> evdev node so games don't see a duplicate. That hides the real device from
-> everything else — so don't leave it running, and don't enable it at boot.
+One thing to know: while it runs, the relay grabs the source device's evdev node
+so games don't see a duplicate. That hides the real device from other evdev
+readers (the device's own hidraw config interface is untouched, so a vendor
+config app still works). If you run it on demand, stop it when you are done.
 
-### Optional: run it as a service
+## Auto-start on plug-in (how I actually run it)
 
-A templated systemd **system** service is included (it must be a system service —
-`/dev/uhid` is root-only):
+I don't want to start the relay by hand every time, so I let udev and systemd
+bring it up when the device is plugged in, and at boot. The relay self-exits when
+the device is unplugged, so the service just goes idle until the next plug-in.
 
 ```bash
-sudo cp systemd/uhid-relay@.service /etc/systemd/system/   # edit the install path inside first
+# 1. install the templated system service (it must be a system service, not
+#    --user, because /dev/uhid is root only). Edit the install path inside first.
+sudo cp systemd/uhid-relay@.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl start uhid-relay@figotech-handbrake          # instance = config basename
-sudo systemctl stop  uhid-relay@figotech-handbrake
+
+# 2. install the auto-start udev rule (edit the IDs and @instance names for your
+#    own devices first). It matches the REAL device and pulls in the service.
+sudo cp udev/75-uhid-autostart.rules.example /etc/udev/rules.d/75-uhid-autostart.rules
+sudo udevadm control --reload-rules
 ```
 
-Leave it **disabled** (don't `enable` it) — start/stop per game.
+The instance name after the `@` is the config file basename, for example
+`uhid-relay@figotech-handbrake` runs `configs/figotech-handbrake.json`.
+
+Leave the service disabled (do not `enable` it). The udev rule is what starts it,
+both on hotplug and at boot.
+
+Trade-off to be aware of: with auto-start on, the relay always grabs the real
+device when it is plugged, so the uhid device becomes the one the games use. If
+you also rely on a different relay for one game (for example an Xbox-pad relay for
+a title that wants XInput), the two cannot run at once, since both grab the same
+real device. Stop the uhid service first in that case.
 
 ## Config format
 
 ```jsonc
 {
   "name":    "SIMSONN HS Pro Shifter",   // shown in-game
-  "vendor":  "0x1209",                   // synthetic VID (default 0x1209 = pid.codes)
-  "product": "0x5348",                   // synthetic PID — pick a unique one per device
+  "vendor":  "0x1209",                   // synthetic vendor id (default 0x1209 = pid.codes)
+  "product": "0x5348",                   // synthetic product id, pick a unique one per device
   "version": "0x0100",
 
   // how to find the real source device (either or both):
   "match": { "name_contains": "SIMSONN" },
   // "match": { "vid": "0x8086", "pid": "0x0a01" },
 
-  // button-only devices (e.g. shifters): evdev codes -> HID buttons 1..N in order
+  // button-only devices like shifters: evdev codes mapped to HID buttons 1..N in order
   "buttons": ["BTN_TRIGGER", "BTN_THUMB", "..."],
 
-  // analog devices (e.g. handbrake/pedal): one evdev axis -> HID Z axis (0-255).
-  // The device's own range is auto-detected; "max" is only a fallback.
+  // analog devices like a handbrake or pedal: one evdev axis mapped to HID Z (0..255).
+  // The device's own range is auto-detected, so "max" is only a fallback.
   "axis": { "code": "ABS_THROTTLE", "max": 65535 },
 
-  // optional: derive a digital button from the axis via hysteresis, for games
-  // that can't bind an axis as on/off (e.g. Richard Burns Rally).
+  // optional: derive a digital button from the axis with a hysteresis threshold,
+  // for games that cannot bind an axis as on/off (for example Richard Burns Rally).
   "threshold_button": { "on_frac": 0.30, "off_frac": 0.20 }
 }
 ```
 
-Button and axis names are [Linux `evdev` event codes](https://www.kernel.org/doc/html/latest/input/event-codes.html).
-To discover what your device emits:
+Button and axis names are
+[Linux evdev event codes](https://www.kernel.org/doc/html/latest/input/event-codes.html).
+To see what your device emits:
 
 ```bash
 python3 -c "import evdev; [print(p, evdev.InputDevice(p).name) for p in evdev.list_devices()]"
-sudo evtest   # pick the device, watch which BTN_*/ABS_* fire
+sudo evtest   # pick the device, watch which BTN_* / ABS_* fire
 ```
+
+## The DiRT Rally 2.0 note
+
+DR2 keeps a controller whitelist in
+`.../DiRT Rally 2.0/input/devices/device_defines.xml`. A DirectInput device only
+appears in the bind list if its product GUID is in that file. The GUID is built
+from the vendor and product id, so for my handbrake's virtual id `1209:4842` the
+entry is:
+
+```xml
+<device id="{48421209-0000-0000-0000-504944564944}" name="my_handbrake" priority="100" type="handbrake" />
+```
+
+The first block of the GUID is the product id and vendor id swapped into a single
+value (product high, vendor low), and the trailing `504944564944` is the ASCII for
+`PIDVID`. Add a line like that for each virtual device, then the device shows up.
 
 ## Caveats
 
-- **Pick a unique `product` (PID) per device**, and add a matching pair of lines
-  to the udev rule. The default `vendor` is `0x1209` (the [pid.codes](https://pid.codes)
-  open prototype VID) — fine for local use; don't ship hardware with it.
-- **Per-game recognition varies.** Most sim titles will see the virtual device as
-  a generic joystick you can bind manually. Some games only expose devices that
-  are in their own controller database — e.g. **DiRT Rally 2.0** uses
-  `device_defines.xml`, so a device with an unknown VID/PID may not appear in the
-  bind list until it's registered there (or until you reuse a VID/PID the game
-  already knows). See that game's controller config docs.
-- The relay grabs the **evdev** node only, not the source's `hidraw` node. If a
-  game reads the *real* device directly via hidraw, it may see both — run the
-  relay only for games that actually need it.
+- Pick a unique product id per device and add a matching pair of lines to the
+  udev rule. The default vendor id is `0x1209`, the pid.codes prototype id, which
+  is fine for local use. Do not ship hardware with it.
+- Recognition varies per game. Most sim titles see the virtual device as a
+  generic joystick you can bind by hand. Some, like DR2, only expose devices that
+  are in their own controller database (see the section above).
+- The relay grabs the evdev node only, not the source's hidraw node. If a game
+  reads the real device directly through hidraw, it may see both, so run the
+  relay only for the devices and games that need it.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).

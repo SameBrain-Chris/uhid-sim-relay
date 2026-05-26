@@ -1,0 +1,19 @@
+# Auto-start a relay when its REAL source device is plugged in (and at boot, since
+# udev re-fires "add" for devices already present at startup). Match on the REAL
+# device's USB vendor:product, and name the templated service instance after the
+# config file, so uhid-relay@simsonn-shifter runs configs/simsonn-shifter.json.
+# The relay self-exits when the device is unplugged, so the service goes idle
+# until the next plug-in.
+#
+# These two lines are examples for my devices. Change the idVendor/idProduct and
+# the @instance names to match yours, then install as a real .rules file:
+#   sudo cp udev/75-uhid-autostart.rules.example /etc/udev/rules.d/75-uhid-autostart.rules
+#   sudo udevadm control --reload-rules
+#
+# Requires systemd/uhid-relay@.service installed under /etc/systemd/system/.
+
+# SIMSONN HS Pro shifter (real device ddfd:6013) -> uhid-relay@simsonn-shifter.service
+ACTION=="add", SUBSYSTEM=="input", KERNEL=="event*", ATTRS{idVendor}=="ddfd", ATTRS{idProduct}=="6013", TAG+="systemd", ENV{SYSTEMD_WANTS}+="uhid-relay@simsonn-shifter.service"
+
+# FigoTech handbrake (real device 8086:0a01) -> uhid-relay@figotech-handbrake.service
+ACTION=="add", SUBSYSTEM=="input", KERNEL=="event*", ATTRS{idVendor}=="8086", ATTRS{idProduct}=="0a01", TAG+="systemd", ENV{SYSTEMD_WANTS}+="uhid-relay@figotech-handbrake.service"

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """
-uhid-sim-relay — present a Linux input device to Wine/Proton games as a REAL
+uhid-sim-relay: present a Linux input device to Wine/Proton games as a REAL
 kernel HID joystick, via /dev/uhid.
 
 Some sim-racing peripherals don't reach games cleanly through Wine/Proton:
   - Button-only devices (H-pattern shifters) have no axis, so some Wine winebus
     backends drop them entirely.
   - A uinput virtual joystick only reaches Wine through the SDL backend, which
-    Proton uses only for *recognized game controllers* — generic joysticks are
+    Proton uses only for *recognized game controllers*, and generic joysticks are
     dropped.
   - Posing as an Xbox pad reaches Wine as XInput, but then it's a gamepad, not a
     DirectInput axis/shifter device.
@@ -18,7 +18,7 @@ own /dev/hidrawN + /dev/input/{event,js}N nodes. Proton's HIDRAW backend (the
 same path a Logitech G29 uses) reads it and builds a proper DirectInput joystick.
 
 Behaviour is driven entirely by a JSON config (see configs/). The virtual device
-identity is whatever you put in the config — nothing here is tied to a machine.
+identity is whatever you put in the config, and nothing here is tied to a machine.
 
   sudo python3 uhid_relay.py configs/your-device.json
 
@@ -26,8 +26,9 @@ Requires: python3, python-evdev, and root (/dev/uhid is root-only). Install the
 udev rule (udev/) so the resulting nodes are readable by your user/group.
 
 NOTE: while running, this GRABS the source device's evdev node (so games don't
-see a duplicate). Run it on-demand for the game that needs it and stop it after —
-leaving it running hides the real device from everything else.
+see a duplicate), which hides the real device from other evdev readers. Run it
+on-demand and stop it after, or set it to auto-start on plug-in (see the udev and
+systemd files, and the README).
 """
 
 import argparse
