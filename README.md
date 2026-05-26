@@ -56,6 +56,24 @@ point it at. Nothing in the script is tied to my machine. It finds the source
 device by name or USB id, and the virtual device's identity is made up (I use the
 pid.codes prototype vendor id).
 
+## What I have tested it on
+
+My machine is Pop!_OS 24.04 (kernel 6.18.7, Wayland with the COSMIC desktop, AMD
+780M / RADV), running python-evdev 1.7.0. The devices are a SIMSONN HS Pro
+shifter, a FigoTech ANNX handbrake, and a Logitech G29 wheel.
+
+Games where I have confirmed the shifter and handbrake both bind and work:
+
+- DiRT Rally 2.0 (Steam, Proton 11.0-100). This one needs the virtual device
+  GUIDs added to device_defines.xml, see the note further down.
+- Richard Burns Rally via RallySimFans, under system wine 9.0 (the Ubuntu 9.0
+  repack), with the RBR Controls plugin 5.3.4.0. Bind the shifter by name in the
+  RBR Controls plugin, and bind the handbrake to the threshold button rather than
+  the axis (RBR reads the raw handbrake axis inverted).
+
+Other games and other hardware should behave the same way, since the virtual
+device is just a standard HID joystick, but those two are what I have actually run.
+
 ## Requirements
 
 - Linux with the `uhid` module (standard in mainline kernels)
