@@ -75,9 +75,12 @@ Games where I have confirmed the shifter and handbrake both bind and work:
   repack), with the RBR Controls plugin 5.3.4.0. Bind the shifter by name in the
   RBR Controls plugin, and bind the handbrake to the threshold button rather than
   the axis (RBR reads the raw handbrake axis inverted).
+- Forza Horizon 5 (Steam, Proton 11.0-100). The H-pattern gears bind as buttons,
+  and it reads the handbrake as an analog axis directly, so no threshold button is
+  needed here.
 
 Other games and other hardware should behave the same way, since the virtual
-device is just a standard HID joystick, but those two are what I have actually run.
+device is just a standard HID joystick, but those are what I have actually run.
 
 ## Requirements
 
