@@ -73,8 +73,9 @@ Games where I have confirmed the shifter and handbrake both bind and work:
   GUIDs added to device_defines.xml, see the note further down.
 - Richard Burns Rally via RallySimFans, under system wine 9.0 (the Ubuntu 9.0
   repack), with the RBR Controls plugin 5.3.4.0. Bind the shifter by name in the
-  RBR Controls plugin, and bind the handbrake to the threshold button rather than
-  the axis (RBR reads the raw handbrake axis inverted).
+  RBR Controls plugin, and bind the handbrake to the axis with RBR's
+  invert-handbrake-axis option turned on (the axis works fine, it just reads
+  inverted).
 - Forza Horizon 5 (Steam, Proton 11.0-100). The H-pattern gears bind as buttons,
   and it reads the handbrake as an analog axis directly, so no threshold button is
   needed here.
@@ -94,7 +95,7 @@ device is just a standard HID joystick, but those are what I have actually run.
 ## Install
 
 ```bash
-git clone https://github.com/<you>/uhid-sim-relay.git
+git clone https://github.com/SameBrain-Chris/uhid-sim-relay.git
 cd uhid-sim-relay
 
 # Grant the virtual device's nodes to the `input` group. Edit the IDs in
@@ -172,7 +173,8 @@ real device. Stop the uhid service first in that case.
   "axis": { "code": "ABS_THROTTLE", "max": 65535 },
 
   // optional: derive a digital button from the axis with a hysteresis threshold,
-  // for games that cannot bind an axis as on/off (for example Richard Burns Rally).
+  // a fallback for the rare game that cannot bind an analog axis as on/off. Every
+  // game I have tested reads the axis fine, including RBR with its invert option on.
   "threshold_button": { "on_frac": 0.30, "off_frac": 0.20 }
 }
 ```

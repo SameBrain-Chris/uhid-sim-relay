@@ -1,5 +1,5 @@
 {
-  "_comment": "FigoTech ANNX handbrake: one analog axis. Re-presented as HID Z axis (0-255) PLUS a synthetic button driven by a hysteresis threshold, for games that can't bind an axis as on/off (e.g. RBR/RSF). axis.max is only a fallback; the device's own AbsInfo range is used when available.",
+  "_comment": "FigoTech ANNX handbrake: one analog axis. Re-presented as HID Z axis (0-255) PLUS a synthetic button driven by a hysteresis threshold, kept as a fallback for the rare game that can't bind an analog axis as on/off (every game tested reads the axis fine, including RBR with its invert option on). axis.max is only a fallback; the device's own AbsInfo range is used when available.",
   "name": "FigoTech Handbrake",
   "vendor": "0x1209",
   "product": "0x4842",
