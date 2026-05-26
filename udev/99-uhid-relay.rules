@@ -1,0 +1,17 @@
+# udev rules for uhid-sim-relay virtual devices.
+#
+# A uhid device has no USB parent, so we match on the HID device kernel name,
+# which is "BUS:VID:PID.INSTANCE" (hex, NOT zero-padded), e.g. 0003:1209:5348.0001.
+# These grant the resulting hidraw + input nodes to the `input` group (and the
+# active local session via uaccess) so Proton/Wine can read them.
+#
+# Add one pair of lines per virtual device, matching the vendor:product you set
+# in its JSON config. The examples below match the two shipped configs.
+
+# SIMSONN HS Pro Shifter (configs/simsonn-shifter.json, VID:PID 1209:5348)
+KERNEL=="hidraw*", KERNELS=="0003:1209:5348.*", MODE="0660", GROUP="input", TAG+="uaccess"
+SUBSYSTEM=="input", KERNELS=="0003:1209:5348.*", MODE="0660", GROUP="input", TAG+="uaccess"
+
+# FigoTech Handbrake (configs/figotech-handbrake.json, VID:PID 1209:4842)
+KERNEL=="hidraw*", KERNELS=="0003:1209:4842.*", MODE="0660", GROUP="input", TAG+="uaccess"
+SUBSYSTEM=="input", KERNELS=="0003:1209:4842.*", MODE="0660", GROUP="input", TAG+="uaccess"

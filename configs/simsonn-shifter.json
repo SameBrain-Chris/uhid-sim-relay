@@ -1,0 +1,13 @@
+{
+  "_comment": "SIMSONN HS Pro H-pattern shifter: 10 buttons (one per gear), no axis. Each gear the device reports as an evdev button is mapped to HID buttons 1..10 in this order.",
+  "name": "SIMSONN HS Pro Shifter",
+  "vendor": "0x1209",
+  "product": "0x5348",
+  "version": "0x0100",
+  "match": { "name_contains": "SIMSONN" },
+  "buttons": [
+    "BTN_TRIGGER", "BTN_THUMB", "BTN_THUMB2",
+    "BTN_TOP", "BTN_TOP2", "BTN_PINKIE",
+    "BTN_BASE", "BTN_BASE2", "BTN_BASE3", "BTN_BASE4"
+  ]
+}

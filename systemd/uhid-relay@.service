@@ -1,0 +1,27 @@
+# Templated system service for uhid-sim-relay. The instance name is the config
+# basename (without .json), e.g.:
+#
+#   sudo systemctl start  uhid-relay@simsonn-shifter
+#   sudo systemctl start  uhid-relay@figotech-handbrake
+#   sudo systemctl stop   uhid-relay@figotech-handbrake
+#
+# This MUST be a system service (not --user): /dev/uhid is root-only.
+# Left disabled by design — start it on-demand for the game that needs it and
+# stop it after, because the relay grabs (hides) the real source device.
+#
+# Install:
+#   sudo cp systemd/uhid-relay@.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+# Adjust the install path below if you don't clone to /opt/uhid-sim-relay.
+
+[Unit]
+Description=uhid sim-peripheral relay (%i)
+After=multi-user.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /opt/uhid-sim-relay/uhid_relay.py /opt/uhid-sim-relay/configs/%i.json
+Restart=no
+
+[Install]
+WantedBy=multi-user.target
